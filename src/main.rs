@@ -50,7 +50,7 @@ fn build_group_pattern(iter: &mut Chars) -> (bool, String) {
     let mut group = String::new();
     let mut positive = true;
 
-    if iter.next().is_some_and(|c| c == '^') {
+    if iter.clone().next().is_some_and(|c| c == '^') {
         positive = false;
         iter.next();
     }
