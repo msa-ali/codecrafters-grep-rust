@@ -1,30 +1,129 @@
 use std::env;
 use std::io;
 use std::process;
+use std::str::Chars;
 
-fn match_character_groups(input_line: &str, pattern: &str) -> bool {
-    let mut pat_text = &pattern[1..pattern.len()-1];
-    let is_negative_groups = pat_text.starts_with("^");
-    if is_negative_groups {
-        pat_text = &pattern[1..];
-        return input_line.bytes().all(|c| pat_text.bytes().all(|p| c != p));
-    } else {
-        return input_line.bytes().any(|c| pat_text.bytes().any(|p| c == p));
+#[derive(Debug)]
+enum Pattern {
+    Literal(char),
+    Digit,
+    Alphanumeric,
+    Group(bool, String)
+}
+
+fn build_patterns(pattern: &str) -> Vec<Pattern> {
+    let mut iter = pattern.chars();
+    let mut patterns = Vec::new();
+
+    loop {
+        let current = iter.next();
+        if current.is_none() {
+            break;
+        }
+        let pattern = match current.unwrap() {
+            '\\' => {
+                let special =  iter.next();
+                if special.is_none() {
+                    panic!("Incomplete specific character")
+                }
+                match special.unwrap() {
+                    'd' => Pattern::Digit,
+                    'w' => Pattern::Alphanumeric,
+                    '\\' => Pattern::Literal('\\'),
+                    _ => panic!("Invalid special character"),
+                }
+            }
+            '[' => {
+                let (positive, group) = build_group_pattern(&mut iter);
+                Pattern::Group(positive, group)
+            }
+
+            l => Pattern::Literal(l),
+        };
+        patterns.push(pattern);
     }
+
+    patterns
+}
+
+fn build_group_pattern(iter: &mut Chars) -> (bool, String) {
+    let mut group = String::new();
+    let mut positive = true;
+
+    if iter.next().is_some_and(|c| c == '^') {
+        positive = false;
+        iter.next();
+    }
+
+    loop {
+        let member = iter.next();
+        if member.is_none() {
+            panic!("Incomplete character group");
+        }
+        let member = member.unwrap();
+        if member != ']' {
+            group.push(member);
+            continue;
+        }
+        break;
+    }
+
+    (positive, group)
 }
 
 fn match_pattern(input_line: &str, pattern: &str) -> bool {
-    if pattern.chars().count() == 1 {
-        return input_line.contains(pattern);
-    } else if pattern == "\\d" {
-        return input_line.contains(|c: char| c.is_digit(10));
-    } else if pattern == "\\w" {
-        return input_line.contains(|c: char| c.is_alphanumeric());
-    } else if pattern.starts_with("[") & pattern.ends_with("]") {
-        return match_character_groups(input_line, pattern);
-    } else {
-        panic!("Unhandled pattern: {}", pattern)
+    let patterns = build_patterns(pattern);
+    // println!("{:#?}", patterns);
+    let input_line = input_line.trim_matches('\n');
+    
+    'input_iter: for i in 0..input_line.len() {
+        let input = &input_line[i..];
+        
+        let mut iter = input.chars();
+
+        for pattern in patterns.iter() {
+            match pattern {
+                Pattern::Literal(l) => {
+                    if !match_literal(&mut iter, *l) {
+                        continue 'input_iter;
+                    }
+                }
+                Pattern::Digit => {
+                    if !match_digit(&mut iter) {
+                        continue 'input_iter;
+                    }
+                }
+                Pattern::Alphanumeric => {
+                    if !match_alphanumeric(&mut iter) {
+                        continue 'input_iter;
+                    }
+                }
+                Pattern::Group(positive, group) => {
+                    if match_group(&mut iter, group) != *positive {
+                        continue 'input_iter;
+                    }
+                }
+            }
+        }
+        return true;
     }
+    return false;
+}
+
+fn match_literal(chars: &mut Chars, literal: char) -> bool {
+    chars.next().is_some_and(|c| c == literal)
+}
+
+fn match_digit(chars: &mut Chars) -> bool {
+    chars.next().is_some_and(|c| c.is_digit(10))
+}
+
+fn match_alphanumeric(chars: &mut Chars) -> bool {
+    chars.next().is_some_and(|c| c.is_alphanumeric())
+}
+
+fn match_group(chars: &mut Chars, group: &str) -> bool {
+    chars.next().is_some_and(|c| group.contains(c))
 }
 
 // Usage: echo <input_text> | your_program.sh -E <pattern>
@@ -41,8 +140,10 @@ fn main() {
 
     // Uncomment this block to pass the first stage
     if match_pattern(&input_line, &pattern) {
+        println!("Matched!!");
         process::exit(0)
     } else {
+        println!("Oops not matched!!");
         process::exit(1)
     }
 }
