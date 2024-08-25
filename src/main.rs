@@ -9,6 +9,9 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
         return input_line.contains(|c: char| c.is_digit(10));
     } else if pattern == "\\w" {
         return input_line.contains(|c: char| c.is_alphanumeric());
+    } else if pattern.starts_with("[") & pattern.ends_with("]") {
+        let mut pat_text = pattern[1..pattern.len()-1].bytes();
+        return input_line.bytes().any(|c| pat_text.any(|p| c == p));
     } else {
         panic!("Unhandled pattern: {}", pattern)
     }
