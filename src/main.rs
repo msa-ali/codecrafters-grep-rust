@@ -10,17 +10,26 @@ enum Pattern {
     Alphanumeric,
     Group(bool, String),
     StartsWith(String),
+    EndsWith(String),
 }
 
 fn build_patterns(pattern: &str) -> Vec<Pattern> {
     let mut iter = pattern.chars();
     let mut patterns = Vec::new();
+    
+    // if end of string anchor
+    if pattern.ends_with("$") {
+        patterns.push(Pattern::EndsWith(pattern[0..pattern.len()-1].to_string()));
+        return patterns;
+    }
 
     loop {
         let current = iter.next();
         if current.is_none() {
             break;
         }
+        
+
         let pattern = match current.unwrap() {
             '\\' => {
                 let special =  iter.next();
@@ -127,6 +136,11 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
                         return false;
                     }
                 }
+                Pattern::EndsWith(value) => {
+                    if !match_ends_with(&mut iter, value) {
+                        return false;
+                    }
+                }
             }
         }
         return true;
@@ -152,6 +166,24 @@ fn match_group(chars: &mut Chars, group: &str) -> bool {
 
 fn match_starts_with(input: &str, val: &str) -> bool {
     input.starts_with(val)
+}
+
+fn match_ends_with(chars: &mut Chars, val: &str) -> bool {
+    let string_chars = val.chars().rev();
+    let mut input = chars.clone();
+
+    for char in string_chars {
+        match input.next_back() {
+            Some(expected_char) => {
+                // println!("char: {}, expected_char: {}", char, expected_char);
+                if char != expected_char {
+                    return false
+                }
+            },
+            None => return false,
+        }
+    }
+    true
 }
 
 // Usage: echo <input_text> | your_program.sh -E <pattern>
