@@ -2,6 +2,17 @@ use std::env;
 use std::io;
 use std::process;
 
+fn match_character_groups(input_line: &str, pattern: &str) -> bool {
+    let mut pat_text = &pattern[1..pattern.len()-1];
+    let is_negative_groups = pat_text.starts_with("^");
+    if is_negative_groups {
+        pat_text = &pattern[1..];
+        return input_line.bytes().all(|c| pat_text.bytes().all(|p| c != p));
+    } else {
+        return input_line.bytes().any(|c| pat_text.bytes().any(|p| c == p));
+    }
+}
+
 fn match_pattern(input_line: &str, pattern: &str) -> bool {
     if pattern.chars().count() == 1 {
         return input_line.contains(pattern);
@@ -10,8 +21,7 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
     } else if pattern == "\\w" {
         return input_line.contains(|c: char| c.is_alphanumeric());
     } else if pattern.starts_with("[") & pattern.ends_with("]") {
-        let mut pat_text = pattern[1..pattern.len()-1].bytes();
-        return input_line.bytes().any(|c| pat_text.any(|p| c == p));
+        return match_character_groups(input_line, pattern);
     } else {
         panic!("Unhandled pattern: {}", pattern)
     }
