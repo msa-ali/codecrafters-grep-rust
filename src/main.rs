@@ -8,7 +8,8 @@ enum Pattern {
     Literal(char),
     Digit,
     Alphanumeric,
-    Group(bool, String)
+    Group(bool, String),
+    StartsWith(String),
 }
 
 fn build_patterns(pattern: &str) -> Vec<Pattern> {
@@ -36,6 +37,10 @@ fn build_patterns(pattern: &str) -> Vec<Pattern> {
             '[' => {
                 let (positive, group) = build_group_pattern(&mut iter);
                 Pattern::Group(positive, group)
+            },
+            '^' => {
+                let starts_with_str = build_starts_with_pattern(&mut iter);
+                Pattern::StartsWith(starts_with_str)
             }
 
             l => Pattern::Literal(l),
@@ -45,6 +50,20 @@ fn build_patterns(pattern: &str) -> Vec<Pattern> {
 
     patterns
 }
+
+fn build_starts_with_pattern(iter: &mut Chars) -> String {
+    let mut starts_with_str = String::new();
+
+    loop {
+        let c = iter.next();
+        if c.is_none() {
+            break;
+        }
+        starts_with_str.push(c.unwrap());
+    }
+    return starts_with_str;
+}
+
 
 fn build_group_pattern(iter: &mut Chars) -> (bool, String) {
     let mut group = String::new();
@@ -103,6 +122,11 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
                         continue 'input_iter;
                     }
                 }
+                Pattern::StartsWith(value) => {
+                    if !match_starts_with(input, value) {
+                        return false;
+                    }
+                }
             }
         }
         return true;
@@ -124,6 +148,10 @@ fn match_alphanumeric(chars: &mut Chars) -> bool {
 
 fn match_group(chars: &mut Chars, group: &str) -> bool {
     chars.next().is_some_and(|c| group.contains(c))
+}
+
+fn match_starts_with(input: &str, val: &str) -> bool {
+    input.starts_with(val)
 }
 
 // Usage: echo <input_text> | your_program.sh -E <pattern>
