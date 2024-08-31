@@ -11,6 +11,8 @@ enum Pattern {
     Group(bool, String),
     StartsWith(String),
     EndsWith(String),
+    OneOrMore(char),
+    ZeroOrMore(char),
 }
 
 fn build_patterns(pattern: &str) -> Vec<Pattern> {
@@ -52,7 +54,24 @@ fn build_patterns(pattern: &str) -> Vec<Pattern> {
                 Pattern::StartsWith(starts_with_str)
             }
 
-            l => Pattern::Literal(l),
+            l => {
+                let next_char = iter.clone().next();
+                match next_char {
+                    Some(c) => {
+                        if c == '+' {
+                            iter.next();
+                            Pattern::OneOrMore(l)
+                        } else if c == '?' {
+                            iter.next();
+                            Pattern::ZeroOrMore(l)
+                        } else {
+                            Pattern::Literal(l)
+                        }
+                    },
+                    None => Pattern::Literal(l)
+                }
+                
+            },
         };
         patterns.push(pattern);
     }
@@ -141,6 +160,17 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
                         return false;
                     }
                 }
+                Pattern::OneOrMore(c) => {
+                    if !match_one_or_more(&mut iter, *c) {
+                        continue 'input_iter;
+                    }
+                }
+                Pattern::ZeroOrMore(c) => {
+                    if !match_zero_or_more(&mut iter, *c) {
+                        continue 'input_iter;
+                    }
+                }
+
             }
         }
         return true;
@@ -182,6 +212,36 @@ fn match_ends_with(chars: &mut Chars, val: &str) -> bool {
             },
             None => return false,
         }
+    }
+    true
+}
+
+fn match_one_or_more(chars: &mut Chars, val: char) -> bool {
+    let next_char = chars.next();
+
+    if next_char.is_none() || next_char.unwrap() != val {
+        return false;
+    }
+    // increase iterator pointer until it founds a different char
+    let mut cloned_chars = chars.clone();
+    loop {
+        let next_char = cloned_chars.next();
+        if next_char.is_none() || next_char.unwrap() != val {
+            break;
+        }
+        chars.next();
+    }
+    true
+}
+
+fn match_zero_or_more(chars: &mut Chars, val: char) -> bool {
+    let mut cloned_chars = chars.clone();
+    loop {
+        let next_char = cloned_chars.next();
+        if next_char.is_none() || next_char.unwrap() != val {
+            break;
+        }
+        chars.next();
     }
     true
 }
