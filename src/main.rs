@@ -13,7 +13,9 @@ enum Pattern {
     EndsWith(String),
     OneOrMore(char),
     ZeroOrMore(char),
-    Wildcard
+    Wildcard,
+    // pattern "(cat|dog)" should match "cat" or "dog" not "apple"
+    Or(Vec<String>)
 }
 
 fn build_patterns(pattern: &str) -> Vec<Pattern> {
@@ -55,7 +57,10 @@ fn build_patterns(pattern: &str) -> Vec<Pattern> {
                 Pattern::StartsWith(starts_with_str)
             }
             '.' => Pattern::Wildcard,
-
+            '(' => {
+                let patterns = build_or_pattern(&mut iter);
+                Pattern::Or(patterns)
+            },
             l => {
                 let next_char = iter.clone().next();
                 match next_char {
@@ -79,6 +84,29 @@ fn build_patterns(pattern: &str) -> Vec<Pattern> {
     }
 
     patterns
+}
+
+fn build_or_pattern(iter: &mut Chars) -> Vec<String> {
+    let mut result = Vec::new();
+    let mut pattern_str = String::new();
+    loop {
+        let c = iter.next();
+        if c.is_none() {
+            panic!("Incomplete pattern provided")
+        }
+        let c = c.unwrap();
+        if c == ')' {
+            result.push(pattern_str);
+            break;
+        }
+        if c == '|' {
+            result.push(pattern_str);
+            pattern_str = String::new();
+            continue;
+        }
+        pattern_str.push(c);
+    }
+    return result;
 }
 
 fn build_starts_with_pattern(iter: &mut Chars) -> String {
@@ -177,9 +205,25 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
                         continue 'input_iter;
                     }
                 }
+                Pattern::Or(list) => {
+                    if !match_or_either(&mut iter, list) {
+                        continue 'input_iter;
+                    }
+                }
             }
         }
         return true;
+    }
+    return false;
+}
+
+fn match_or_either(chars: &mut Chars, list: &Vec<String>) -> bool {
+    for pattern in list {
+        let cloned_chars = chars.clone();
+        if match_pattern(cloned_chars.as_str(), pattern) {
+            *chars = cloned_chars;
+            return true;
+        }
     }
     return false;
 }
