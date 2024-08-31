@@ -13,6 +13,7 @@ enum Pattern {
     EndsWith(String),
     OneOrMore(char),
     ZeroOrMore(char),
+    Wildcard
 }
 
 fn build_patterns(pattern: &str) -> Vec<Pattern> {
@@ -53,6 +54,7 @@ fn build_patterns(pattern: &str) -> Vec<Pattern> {
                 let starts_with_str = build_starts_with_pattern(&mut iter);
                 Pattern::StartsWith(starts_with_str)
             }
+            '.' => Pattern::Wildcard,
 
             l => {
                 let next_char = iter.clone().next();
@@ -170,12 +172,20 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
                         continue 'input_iter;
                     }
                 }
-
+                Pattern::Wildcard => {
+                    if !match_wildcard(&mut iter) {
+                        continue 'input_iter;
+                    }
+                }
             }
         }
         return true;
     }
     return false;
+}
+
+fn match_wildcard(chars: &mut Chars) -> bool {
+    chars.next().is_some()
 }
 
 fn match_literal(chars: &mut Chars, literal: char) -> bool {
